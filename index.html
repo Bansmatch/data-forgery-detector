@@ -6,79 +6,479 @@
   <title>數字真偽鑑識系統 — 班佛定律 × Markov × MLP/SVM</title>
   <style>
     :root {
-      --bg: #07080c; --card: #101319; --sub: #0b0d13; --border: #222733;
-      --text: #f3f4f6; --muted: #8b94a7; --blue: #4379f6; --green: #34d399;
-      --red: #fb7185; --amber: #fbbf24;
+      /* Color System: 1 primary + 1 accent + neutrals */
+      --bg: #FAF9F5;
+      --surface: #F2F0EA;
+      --ink: #141413;
+      --accent: #9E2A2B;
+      --muted: #5C5A55;
+      --rule: #CFCCC3;
+      --rule-strong: #141413;
+
+      /* Typography: 2 families max */
+      --font-serif: "Iowan Old Style", "Georgia", "Noto Serif TC", "PMingLiU", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
+
+      /* Spacing Scale: 4px / 8px system */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
     }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 20px 18px 40px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
-    h1 { margin: 0; font-size: 21px; font-weight: 800; }
-    .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-    .badge { font-size: 12px; font-family: ui-monospace, monospace; background: rgba(52,211,153,0.14); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.35); padding: 4px 10px; border-radius: 8px; }
-    .grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
-    @media (min-width: 940px) { .grid { grid-template-columns: 380px 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-    .card-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    html { font-size: 16px; background: var(--bg); color: var(--ink); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: var(--space-8) var(--space-6) var(--space-12);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-4);
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--rule-strong);
+      margin-bottom: var(--space-8);
+    }
+    .kicker {
+      font-family: var(--font-serif);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: var(--space-2);
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(28px, 3.2vw, 40px);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .sub {
+      margin: var(--space-2) 0 0;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 66ch;
+    }
+    .badge {
+      font-size: 12.5px;
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      border-top: 1px solid var(--rule);
+      padding-top: var(--space-2);
+    }
+
+    /* Asymmetric open 2-column editorial layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-8);
+      align-items: start;
+    }
+    @media (min-width: 960px) {
+      .grid {
+        grid-template-columns: 360px 1fr;
+        gap: 0;
+      }
+      .rail {
+        padding-right: var(--space-8);
+        border-right: 1px solid var(--rule);
+      }
+      .main {
+        padding-left: var(--space-8);
+      }
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-2);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: var(--space-4);
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+    .meta-count {
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+    }
+
+    /* Flat underline tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: var(--space-4);
+    }
+    .tabs button {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: var(--space-2) var(--space-2);
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: -1px;
+    }
+    .tabs button.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+    .tabs button:hover { color: var(--ink); }
+
+    label.field-label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: var(--space-1);
+    }
+    select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 0;
+      padding: var(--space-2) var(--space-3);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
     textarea {
-      width: 100%; height: 190px; background: #000; color: #f3f4f6; border: 1px solid #2e3648;
-      border-radius: 10px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; resize: vertical; outline: none;
+      height: 184px;
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+      background: #FFFFFF;
     }
-    textarea:focus { border-color: var(--blue); }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    select:focus, textarea:focus { border-color: var(--ink); }
+
+    .pred-note {
+      margin-top: var(--space-2);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+    }
     button {
-      font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 12px; border-radius: 8px;
-      border: 1px solid #2e3648; background: #141821; color: var(--text); cursor: pointer; transition: 0.15s;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--rule);
+      border-radius: 0;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
     }
-    button:hover { border-color: var(--blue); }
-    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button:hover { border-color: var(--ink); background: var(--surface); }
+    button.primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+    button.primary:hover { background: var(--accent); border-color: var(--accent); }
+
+    .sample-group {
+      margin-top: var(--space-6);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--rule);
+    }
+    .sample-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-1) var(--space-3);
+      margin-top: var(--space-2);
+    }
+    .sample-links button {
+      border: 0;
+      border-bottom: 1px solid var(--rule);
+      padding: var(--space-2) 0;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .sample-links button:hover {
+      background: transparent;
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .csv-drop {
+      border: 1px dashed var(--rule-strong);
+      padding: var(--space-6) var(--space-4);
+      text-align: center;
+      background: var(--surface);
+    }
+    .csv-meta {
+      margin-top: var(--space-4);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--rule);
+    }
+    .csv-preview {
+      margin-top: var(--space-2);
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    .scan-wrap {
+      margin-top: var(--space-4);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--rule);
+    }
+    .scan-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .scan-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-1);
+      border-bottom: 1px solid var(--rule);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .scan-row:hover { background: var(--surface); }
+    .scan-row.active {
+      background: var(--surface);
+      border-bottom-color: var(--ink);
+    }
+
+    /* Compact hairline benchmark strip on left rail */
+    .stats {
+      margin-top: var(--space-6);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--rule-strong);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-3) var(--space-4);
+    }
+    .stat-k { font-size: 11.5px; color: var(--muted); }
+    .stat-v {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    /* Main right editorial verdict & figures */
     .verdict {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
-      background: var(--sub); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-4);
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--rule-strong);
+      margin-bottom: var(--space-6);
     }
-    .verdict-tag { font-size: 21px; font-weight: 900; }
-    .charts-row { display: grid; grid-template-columns: 1fr; gap: 14px; }
-    @media (min-width: 700px) { .charts-row { grid-template-columns: 1.35fr 1fr; } }
-    .canvas-box { background: #000; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    .canvas-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
-    canvas { display: block; width: 100%; height: 220px; }
-    .diag-box { margin-top: 14px; background: var(--sub); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
-    .diag-box ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #cbd5e1; }
-    .stats { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
-    .stat { background: var(--sub); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .stat-k { font-size: 11px; color: var(--muted); }
-    .stat-v { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+    .verdict-label {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: var(--space-1);
+    }
+    .verdict-tag {
+      font-family: var(--font-serif);
+      font-size: clamp(24px, 2.6vw, 32px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+    .metrics-inline {
+      display: flex;
+      gap: var(--space-6);
+    }
+    .metric-k { font-size: 11.5px; color: var(--muted); }
+    .metric-v {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--rule);
+    }
+    @media (min-width: 720px) {
+      .charts-row { grid-template-columns: 1.38fr 1fr; }
+    }
+    .canvas-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: var(--space-2);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 230px;
+      background: var(--bg);
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .diag-box {
+      padding-top: var(--space-6);
+    }
+    .diag-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      margin-bottom: var(--space-3);
+    }
+    .diag-box ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      max-width: 68ch;
+    }
+    .diag-box li {
+      padding: var(--space-2) 0;
+      border-bottom: 1px solid var(--rule);
+      font-size: 15.5px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+
+    /* Bottom editorial specification section (asymmetric hairline rows, NO cards) */
+    .method-section {
+      margin-top: var(--space-12);
+      padding-top: var(--space-8);
+      border-top: 1px solid var(--rule-strong);
+    }
+    .method-heading {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0 0 var(--space-6);
+    }
+    .spec-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-2);
+      padding: var(--space-6) 0;
+      border-top: 1px solid var(--rule);
+    }
+    @media (min-width: 820px) {
+      .spec-row {
+        grid-template-columns: 240px 1fr;
+        gap: var(--space-8);
+      }
+    }
+    .spec-idx {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.1;
+      margin-bottom: var(--space-1);
+    }
+    .spec-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .spec-body {
+      max-width: 68ch;
+      font-size: 16px;
+      line-height: 1.7;
+      color: var(--ink);
+    }
+    .spec-body ul {
+      margin: var(--space-2) 0 0;
+      padding-left: 20px;
+    }
+    .spec-body li { margin-bottom: var(--space-1); }
+    code {
+      font-family: ui-monospace, monospace;
+      font-size: 0.9em;
+      background: var(--surface);
+      padding: 1px 4px;
+    }
   </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
+      <div class="kicker">Statistical Forensics · First-Line Data Screening</div>
       <h1>數字真偽鑑識系統：真實自然數據 vs. 人工隨機填寫</h1>
-      <p class="sub">結合班佛定律（Benford's Law）、香農熵與一階 Markov 防重複特徵 × MLP / RBF-SVM 非線性分類器</p>
+      <p class="sub">結合班佛定律（Benford's Law）、香農熵、一階 Markov 轉移矩陣與 MLP / RBF-SVM 非線性分類器，在正式使用數據前先於瀏覽器端完成快速體檢。</p>
     </div>
-    <div class="badge">⚡ 純瀏覽器即時推論（資料不上傳）</div>
+    <div class="badge">純瀏覽器即時推論（資料不上傳）</div>
   </header>
 
   <div class="grid">
-    <div class="card">
-      <div class="card-title">
-        <span id="inputTitle">🔢 輸入待檢驗數字序列（建議 ≥ 20 筆）</span>
-        <span id="numCount" style="font-size:11px;color:var(--muted);">0 筆</span>
+    <aside class="rail">
+      <div class="section-head">
+        <span id="inputTitle" class="section-title">輸入待檢驗數字序列（建議 ≥ 20 筆）</span>
+        <span id="numCount" class="meta-count">0 筆</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;background:#000;padding:4px;border-radius:10px;border:1px solid var(--border);">
-        <button id="tabNumbers" class="primary" style="width:100%;padding:7px 8px;font-size:12.5px;">🔢 純數字分析</button>
-        <button id="tabCsv" style="width:100%;padding:7px 8px;font-size:12.5px;border-color:transparent;background:transparent;color:var(--muted);">📂 CSV 檔案分析</button>
+
+      <div class="tabs">
+        <button id="tabNumbers" class="active">純數字分析</button>
+        <button id="tabCsv">CSV 檔案分析</button>
       </div>
-      <div style="margin-bottom:10px;">
-        <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600;">鑑識模式（系統先自動預判類型，不滿意可手動改選）：</label>
-        <select id="domainMode" style="width:100%;background:#000;color:#f3f4f6;border:1px solid #2e3648;border-radius:8px;padding:7px 10px;font-size:12.5px;outline:none;">
-          <option value="auto" selected>🤖 自動預判類型（依數據特徵自動選用對應模型）</option>
-          <option value="cross">🌐 強制跨尺度模式（MLP + RBF-SVM + 班佛定律）</option>
-          <option value="bounded">♟️ 強制同尺度／區間型（棋譜步數／成績／身高）</option>
+
+      <div style="margin-bottom:var(--space-4);">
+        <label class="field-label" for="domainMode">鑑識模式（先自動預判類型，可手動改選）</label>
+        <select id="domainMode">
+          <option value="auto" selected>自動預判類型（依數據特徵選用模型）</option>
+          <option value="cross">強制跨尺度模式（MLP + RBF-SVM + 班佛）</option>
+          <option value="bounded">強制同尺度／區間型（棋譜步數／成績／身高）</option>
         </select>
-        <div id="autoPredBadge" style="margin-top:5px;font-size:11.5px;color:#93c5fd;font-weight:600;"></div>
+        <div id="autoPredBadge" class="pred-note"></div>
       </div>
 
       <div id="paneNumbers">
@@ -87,107 +487,126 @@
           <button class="primary" id="btnAnalyze">立即鑑識分析</button>
           <button id="btnClear">清空</button>
         </div>
-        <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:600;">一鍵載入跨領域獨立測試集樣本：</div>
-        <div class="btn-row">
-          <button id="btnReal">🌍 World Bank 社經</button>
-          <button id="btnUsgs">🌋 USGS 地震觀測</button>
-          <button id="btnMeteo">🌦️ Open-Meteo 風速</button>
-          <button id="btnGithub">💻 GitHub 開源星數</button>
-          <button id="btnFake1">🎲 人工均勻亂填</button>
-          <button id="btnFake2">🧠 人類刻意避重</button>
+        <div class="sample-group">
+          <label class="field-label">一鍵載入獨立測試集樣本</label>
+          <div class="sample-links">
+            <button id="btnReal">World Bank 社經</button>
+            <button id="btnUsgs">USGS 地震觀測</button>
+            <button id="btnMeteo">Open-Meteo 風速</button>
+            <button id="btnGithub">GitHub 開源星數</button>
+            <button id="btnFake1">人工均勻亂填</button>
+            <button id="btnFake2">人類刻意避重</button>
+          </div>
         </div>
       </div>
 
       <div id="paneCsv" style="display:none;">
-        <div style="border:1.5px dashed #334155;border-radius:10px;padding:16px 12px;text-align:center;background:#0a0e16;">
-          <div style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px;">直接讀取本機 <code>.csv / .tsv / .txt</code> 檔案分析<br/><span style="font-size:11px;color:var(--muted);">資料僅於瀏覽器記憶體中運算，不會匯入純數字方框，也不會上傳伺服器</span></div>
-          <div class="btn-row" style="justify-content:center;margin-top:6px;">
-            <button class="primary" id="btnCsv">📂 選擇 CSV 檔案</button>
+        <div class="csv-drop">
+          <div style="font-size:13.5px;color:var(--ink);margin-bottom:var(--space-2);">直接讀取本機 <code>.csv / .tsv / .txt</code></div>
+          <div style="font-size:12px;color:var(--muted);">僅於瀏覽器記憶體運算，不寫入純數字方框、不上傳伺服器</div>
+          <div class="btn-row" style="justify-content:center;margin-top:var(--space-3);">
+            <button class="primary" id="btnCsv">選擇 CSV 檔案</button>
             <button id="btnCsvClear">清除檔案</button>
           </div>
           <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none;">
         </div>
-        <div id="csvColWrap" style="display:none;margin-top:10px;padding:10px 12px;background:var(--sub);border:1px solid var(--border);border-radius:10px;">
-          <div id="csvInfo" style="font-size:12px;color:#cbd5e1;margin-bottom:6px;font-weight:600;"></div>
-          <label style="font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px;">選擇要分析的數值欄位：</label>
-          <select id="csvColSelect" style="width:100%;background:#000;color:#f3f4f6;border:1px solid #2e3648;border-radius:6px;padding:7px 8px;font-size:12.5px;outline:none;"></select>
-          <div id="csvPreview" style="margin-top:8px;font-size:11.5px;color:var(--muted);font-family:ui-monospace,monospace;word-break:break-all;"></div>
-          <div class="btn-row" style="margin-top:8px;">
-            <button class="primary" id="btnCsvAnalyze">立即分析此欄位</button>
+
+        <div id="csvColWrap" class="csv-meta" style="display:none;">
+          <div id="csvInfo" style="font-size:12.5px;color:var(--ink);margin-bottom:var(--space-2);font-weight:600;"></div>
+          <label class="field-label" for="csvColSelect">選擇要檢視的數值欄位</label>
+          <select id="csvColSelect"></select>
+          <div id="csvPreview" class="csv-preview"></div>
+          <div class="btn-row">
+            <button class="primary" id="btnCsvAnalyze">重新分析此欄位</button>
           </div>
-          <div id="csvScanWrap" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:9px;">
-            <div id="csvScanHeader" style="font-size:11.5px;font-weight:700;color:#cbd5e1;margin-bottom:6px;"></div>
-            <div id="csvScanList" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
+          <div id="csvScanWrap" class="scan-wrap" style="display:none;">
+            <div id="csvScanHeader" style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:var(--space-2);"></div>
+            <div id="csvScanList" class="scan-list"></div>
           </div>
         </div>
       </div>
-      <div class="stats" id="offlineMetrics"></div>
-    </div>
 
-    <div class="card">
+      <div class="stats" id="offlineMetrics"></div>
+    </aside>
+
+    <main class="main">
       <div class="verdict">
         <div>
-          <div style="font-size:12px;color:var(--muted);">綜合判定結果（MLP + RBF-SVM 融合）</div>
-          <div id="verdictTag" class="verdict-tag" style="color:var(--blue);">請輸入數字並點擊「立即鑑識分析」</div>
+          <div class="verdict-label">綜合判定結果（MLP + RBF-SVM 融合）</div>
+          <div id="verdictTag" class="verdict-tag">請輸入數字並點擊「立即鑑識分析」</div>
         </div>
-        <div style="display:flex;gap:14px;font-family:ui-monospace,monospace;">
-          <div><div style="font-size:11px;color:var(--muted);">MLP 真實機率</div><div id="probMlp" style="font-size:17px;font-weight:800;">—</div></div>
-          <div><div style="font-size:11px;color:var(--muted);">RBF-SVM 真實機率</div><div id="probSvm" style="font-size:17px;font-weight:800;">—</div></div>
-          <div><div style="font-size:11px;color:var(--muted);">Benford MAD</div><div id="valMad" style="font-size:17px;font-weight:800;">—</div></div>
+        <div class="metrics-inline">
+          <div><div class="metric-k">MLP 真實機率</div><div id="probMlp" class="metric-v">—</div></div>
+          <div><div class="metric-k">RBF-SVM 真實機率</div><div id="probSvm" class="metric-v">—</div></div>
+          <div><div class="metric-k">Benford MAD</div><div id="valMad" class="metric-v">—</div></div>
         </div>
       </div>
 
       <div class="charts-row">
-        <div class="canvas-box">
-          <div class="canvas-title">首位數分布 (1–9)：藍柱 = 輸入數據｜黃線 = 班佛理論</div>
-          <canvas id="benfordCanvas" width="420" height="220"></canvas>
+        <div>
+          <div class="canvas-title">首位數分布 (1–9)：墨黑柱 = 輸入數據｜赭紅線 = 班佛理論</div>
+          <canvas id="benfordCanvas" width="460" height="230"></canvas>
         </div>
-        <div class="canvas-box">
-          <div class="canvas-title">一階 Markov 轉移矩陣（對角線 = 連續同首位數）</div>
-          <canvas id="markovCanvas" width="280" height="220"></canvas>
+        <div>
+          <div class="canvas-title">一階 Markov 轉移矩陣（赭紅對角線 = 連續同首位數）</div>
+          <canvas id="markovCanvas" width="290" height="230"></canvas>
         </div>
       </div>
 
       <div class="diag-box">
-        <div style="font-size:13px;font-weight:700;color:var(--amber);">🔍 鑑識破綻與特徵診斷說明</div>
-        <ul id="flagList"><li>等待輸入數據…（試著自己憑感覺亂打 25 個數字，看看模型抓不抓得到！）</li></ul>
+        <div class="diag-title">鑑識破綻與特徵診斷</div>
+        <ul id="flagList"><li>等待輸入數據。試著貼上任意正數序列或匯入 CSV，系統將於數秒內完成第一線體檢。</li></ul>
       </div>
-    </div>
+    </main>
   </div>
 
-  <div class="card" style="margin-top:18px;">
-    <div class="card-title" style="font-size:15px;">📖 系統運作原理與核心偵測機制說明</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;font-size:13px;line-height:1.65;color:#cbd5e1;">
-      <div style="background:var(--sub);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
-        <div style="font-weight:700;color:#60a5fa;margin-bottom:6px;">1. 🤖 自動領域預判 ＋ 手動改選</div>
-        系統會先分析輸入序列的<strong>數量級標準差、中位數、最大值與整數比例</strong>，自動預判資料類型並套用最適合的鑑識引擎：
-        <ul style="margin:6px 0 0;padding-left:18px;">
-          <li><strong>♟️ 同尺度／區間整數計數</strong>（如棋譜步數、分數、年齡）：改用末位數香農熵、Markov 防重複與前段反推，不強套班佛定律。</li>
-          <li><strong>🌦️ 物理量測小數序列</strong>（如風速、氣壓、環境指標）：納入小數精度與非線性分類器評估。</li>
-          <li><strong>🌐 跨尺度自然／社經數據</strong>（如人口、GDP、地震、GitHub 星數）：完整啟用 <strong>MLP + RBF-SVM + 班佛定律</strong>。</li>
-        </ul>
-        <div style="margin-top:6px;color:var(--muted);font-size:12px;">※ 若對自動預判不滿意，隨時可在左側下拉選單手動鎖定「強制跨尺度」或「強制同尺度／區間型」，結果會即時重算。</div>
-      </div>
+  <section class="method-section">
+    <h2 class="method-heading">系統運作原理與核心偵測機制</h2>
 
-      <div style="background:var(--sub);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
-        <div style="font-weight:700;color:var(--amber);margin-bottom:6px;">2. ⚠️ 局部人工竄改偵測</div>
-        許多人工造假不是整份重寫，而是在真實觀測數據中<strong>偷改或補填幾個整數</strong>（例如在真實地震小數序列中插入 <code>120, 93, 29, 35, 12</code>）。
-        <ul style="margin:6px 0 0;padding-left:18px;">
-          <li><strong>混合精度異常</strong>：當序列有 ≥ 40% 為小數，卻突兀混入少數孤立整數時即觸發警報，並將真實信心上限壓低至 42%。</li>
-          <li><strong>防誤報過濾</strong>：會自動排除出現 ≥ 3 次的固定感測器／深度預設值（如 USGS 常見的 <code>10</code> km），並針對一位小數（自然出現 <code>.0</code> 機率約 10%）與兩位以上小數採用分級門檻。</li>
-        </ul>
+    <div class="spec-row">
+      <div>
+        <div class="spec-idx">01</div>
+        <div class="spec-name">自動領域預判與手動改選</div>
       </div>
-
-      <div style="background:var(--sub);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
-        <div style="font-weight:700;color:var(--green);margin-bottom:6px;">3. 🔮 前段預判後段 ＋ 非線性分類器</div>
-        <ul style="margin:4px 0 0;padding-left:18px;">
-          <li><strong>前段預判後段一致性</strong>：把序列切分為前段與後段，比對首位數分布相似度與尺度偏移（Z-score），抓出「前半認真抄、後半開始亂填」的序列。</li>
-          <li><strong>14 維統計與序列特徵</strong>：結合首位數 1–9 分布（班佛定律 MAD）、末位數香農熵（人類偏愛 3/7 或湊 0/5）、以及一階 Markov 對角線轉移機率（人類刻意避免連續同首位數）。</li>
-          <li><strong>MLP ＋ RBF-SVM 融合</strong>：在 4 領域真實公開數據集訓練的非線性分類器，純離線在瀏覽器即時推論。</li>
+      <div class="spec-body">
+        系統先分析輸入序列的<strong>數量級標準差、中位數、最大值與整數比例</strong>，自動預判資料類型並選用對應模型：
+        <ul>
+          <li><strong>同尺度／區間整數計數</strong>（如棋譜步數、分數、年齡）：改用末位數香農熵、Markov 防重複與前段反推基準，不強套班佛定律。</li>
+          <li><strong>物理量測小數序列</strong>（如風速、氣壓、環境指標）：納入小數精度與非線性分類器評估。</li>
+          <li><strong>跨尺度自然／社經數據</strong>（如人口、GDP、地震、GitHub 星數）：完整啟用 <strong>MLP + RBF-SVM + 班佛定律</strong>。</li>
         </ul>
       </div>
     </div>
-  </div>
+
+    <div class="spec-row">
+      <div>
+        <div class="spec-idx">02</div>
+        <div class="spec-name">局部人工竄改與整段精度突變</div>
+      </div>
+      <div class="spec-body">
+        許多問題資料並非整份重寫，而是在真實小數序列中偷改少數整數，或在後半段直接拼貼整塊整數資料：
+        <ul>
+          <li><strong>孤立整數混入</strong>：多數值為兩位以上小數卻突兀混入少數孤立整數時觸發警報，並將真實信心上限壓低至 42%。</li>
+          <li><strong>整段精度突變</strong>：序列含兩位以上小數卻出現連續 12 筆以上且含 5 種不同值的整數區塊時，直接定位起始與結束列號。</li>
+          <li><strong>防誤報過濾</strong>：自動排除出現 ≥ 3 次的固定預設值（如 USGS 深度 <code>10</code> km），並針對一位小數自然 <code>.0</code> 採用分級門檻。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="spec-row">
+      <div>
+        <div class="spec-idx">03</div>
+        <div class="spec-name">前段預判後段與非線性分類器</div>
+      </div>
+      <div class="spec-body">
+        <ul>
+          <li><strong>前段預判後段一致性</strong>：切分序列前後兩段，比對首位數分布相似度與尺度偏移（Z-score），抓出前後規律脫節的資料。</li>
+          <li><strong>28 維統計與序列特徵</strong>：整合首位數 1–9 分布（MAD、KL、χ²）、末位數香農熵、0/5 與 3/7 尾數偏好、以及 9×9 一階 Markov 轉移矩陣。</li>
+          <li><strong>MLP ＋ RBF-SVM 融合</strong>：於 4 領域真實公開數據集訓練的非線性分類器，權重完整內嵌，免後端即可即時推論。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -459,12 +878,12 @@ function predictDataDomain(nums, diag) {
   const med = s[Math.floor(s.length / 2)], maxV = s[s.length - 1];
   const intRatio = nums.filter(v => Math.abs(v - Math.round(v)) < 1e-6).length / nums.length;
   if (diag.mag_std < 0.25 && med < 250 && maxV < 350 && intRatio > 0.80) {
-    return { mode: 'bounded', label: '♟️ 預判類型：同尺度／區間整數計數（如棋譜步數、分數、年齡）' };
+    return { mode: 'bounded', label: '預判類型：同尺度／區間整數計數（如棋譜步數、分數、年齡）' };
   }
   if (diag.mag_std < 0.22 && med < 120 && maxV < 200 && intRatio <= 0.80) {
-    return { mode: 'cross', label: '🌦️ 預判類型：物理量測小數序列（如風速、氣壓、環境指標）' };
+    return { mode: 'cross', label: '預判類型：物理量測小數序列（如風速、氣壓、環境指標）' };
   }
-  return { mode: 'cross', label: '🌐 預判類型：跨尺度自然／社經／觀測數據（適用 MLP + SVM + 班佛）' };
+  return { mode: 'cross', label: '預判類型：跨尺度自然／社經／觀測數據（適用 MLP + SVM + 班佛）' };
 }
 
 function diagnoseFlags(diag, isReal, mode = 'auto', ps = null, tamp = null) {
@@ -472,17 +891,17 @@ function diagnoseFlags(diag, isReal, mode = 'auto', ps = null, tamp = null) {
   if (diag.valid_n < 10) return ['樣本數少於 10 筆，統計波動較大，建議輸入 20 筆以上以獲得最穩定判讀。'];
   if (tamp && tamp.tampered) {
     if (tamp.type === 'block') {
-      flags.push(`🚨 偵測到整段精度突變（疑似拼貼／補填）！本組含 ${(tamp.twoDecRatio*100).toFixed(0)}% 兩位以上小數，卻在第 ${tamp.blockStart}–${tamp.blockEnd} 筆出現連續 ${tamp.blockLen} 筆整數（含 ${tamp.blockDistinct} 種不同整數，如 ${tamp.suspects.slice(0,5).join(', ')}）！`);
+      flags.push(`整段精度突變（疑似拼貼／補填）：本組含 ${(tamp.twoDecRatio*100).toFixed(0)}% 兩位以上小數，卻在第 ${tamp.blockStart}–${tamp.blockEnd} 筆出現連續 ${tamp.blockLen} 筆整數（含 ${tamp.blockDistinct} 種不同整數，如 ${tamp.suspects.slice(0,5).join(', ')}）。`);
     } else {
-      flags.push(`🚨 偵測到局部人工竄改跡象！整組 ${(tamp.decRatio*100).toFixed(0)}% 為小數，卻突兀混入 ${tamp.suspects.length} 個孤立整數（如 ${tamp.suspects.join(', ')}），疑似人工修改或補填！`);
+      flags.push(`局部人工竄改跡象：整組 ${(tamp.decRatio*100).toFixed(0)}% 為小數，卻突兀混入 ${tamp.suspects.length} 個孤立整數（如 ${tamp.suspects.join(', ')}），疑似人工修改或補填。`);
     }
   }
   if (ps && ps.available) {
-    flags.push(`🔮 前段預判後段一致性 = ${(ps.consistency * 100).toFixed(1)}%（首位數相似度 ${(ps.leadCos * 100).toFixed(1)}%、尺度偏移 Z = ${ps.zShift.toFixed(2)}）${ps.consistency >= 0.75 ? '→ 前後段分布規律一致' : '→ ⚠️ 前後段分布明顯脫節，疑似後半段人工補填！'}`);
+    flags.push(`前段預判後段一致性 = ${(ps.consistency * 100).toFixed(1)}%（首位數相似度 ${(ps.leadCos * 100).toFixed(1)}%、尺度偏移 Z = ${ps.zShift.toFixed(2)}）${ps.consistency >= 0.75 ? '— 前後段分布規律一致' : '— 前後段分布明顯脫節，疑似後半段人工補填'}`);
   }
   if (mode === 'cross') {
     if (diag.mag_std < 0.30) {
-      flags.push(`⚠️ 此數據位數高度集中（數量級標準差僅 ${diag.mag_std.toFixed(2)}），若屬棋譜／成績可於左側手動改選「同尺度／區間型」。`);
+      flags.push(`此數據位數高度集中（數量級標準差僅 ${diag.mag_std.toFixed(2)}），若屬棋譜／成績可於左側手動改選「同尺度／區間型」。`);
     }
     const p1 = diag.p_lead[0];
     if (p1 < 0.19) flags.push(`首位數字「1」比例過低（僅 ${(p1*100).toFixed(1)}%，跨尺度自然數據通常約 30.1%）`);
@@ -506,22 +925,22 @@ const mctx = mCanvas.getContext('2d');
 
 function drawBenford(pLead, benford) {
   const W = bCanvas.width, H = bCanvas.height;
-  bctx.fillStyle = '#000'; bctx.fillRect(0, 0, W, H);
-  const padL = 36, padR = 14, padT = 16, padB = 26, cw = (W - padL - padR) / 9, maxP = 0.42;
-  bctx.strokeStyle = 'rgba(148,163,184,0.18)'; bctx.lineWidth = 1;
+  bctx.fillStyle = '#FAF9F5'; bctx.fillRect(0, 0, W, H);
+  const padL = 38, padR = 14, padT = 16, padB = 26, cw = (W - padL - padR) / 9, maxP = 0.42;
+  bctx.strokeStyle = 'rgba(20,20,19,0.12)'; bctx.lineWidth = 1;
   [0.1, 0.2, 0.3, 0.4].forEach(g => {
     const y = H - padB - (g / maxP) * (H - padT - padB);
     bctx.beginPath(); bctx.moveTo(padL, y); bctx.lineTo(W - padR, y); bctx.stroke();
-    bctx.fillStyle = '#8b94a7'; bctx.font = '10px monospace'; bctx.fillText(`${Math.round(g*100)}%`, 4, y + 3);
+    bctx.fillStyle = '#5C5A55'; bctx.font = '10px ui-monospace, monospace'; bctx.fillText(`${Math.round(g*100)}%`, 4, y + 3);
   });
   for (let i = 0; i < 9; i++) {
     const bh = Math.min(1, pLead[i] / maxP) * (H - padT - padB);
-    bctx.fillStyle = '#4379f6';
-    bctx.fillRect(padL + i * cw + cw * 0.18, H - padB - bh, cw * 0.64, bh);
-    bctx.fillStyle = '#cbd5e1'; bctx.font = 'bold 11px monospace';
+    bctx.fillStyle = '#141413';
+    bctx.fillRect(padL + i * cw + cw * 0.22, H - padB - bh, cw * 0.56, bh);
+    bctx.fillStyle = '#141413'; bctx.font = 'bold 11px ui-monospace, monospace';
     bctx.fillText(String(i + 1), padL + i * cw + cw * 0.42, H - 8);
   }
-  bctx.strokeStyle = '#fbbf24'; bctx.lineWidth = 2.4; bctx.beginPath();
+  bctx.strokeStyle = '#9E2A2B'; bctx.lineWidth = 2.0; bctx.beginPath();
   for (let i = 0; i < 9; i++) {
     const x = padL + i * cw + cw * 0.5, y = H - padB - (benford[i] / maxP) * (H - padT - padB);
     if (i === 0) bctx.moveTo(x, y); else bctx.lineTo(x, y);
@@ -529,21 +948,21 @@ function drawBenford(pLead, benford) {
   bctx.stroke();
   for (let i = 0; i < 9; i++) {
     const x = padL + i * cw + cw * 0.5, y = H - padB - (benford[i] / maxP) * (H - padT - padB);
-    bctx.beginPath(); bctx.arc(x, y, 4, 0, Math.PI * 2); bctx.fillStyle = '#fbbf24'; bctx.fill();
+    bctx.beginPath(); bctx.arc(x, y, 3.5, 0, Math.PI * 2); bctx.fillStyle = '#9E2A2B'; bctx.fill();
   }
 }
 
 function drawMarkov(mat) {
   const W = mCanvas.width, H = mCanvas.height;
-  mctx.fillStyle = '#000'; mctx.fillRect(0, 0, W, H);
-  const cs = Math.min((W - 36) / 9, (H - 34) / 9), ox = (W - cs * 9) / 2 + 8, oy = 16;
+  mctx.fillStyle = '#FAF9F5'; mctx.fillRect(0, 0, W, H);
+  const cs = Math.min((W - 36) / 9, (H - 34) / 9), ox = (W - cs * 9) / 2 + 8, oy = 14;
   for (let r = 0; r < 9; r++) {
-    mctx.fillStyle = '#8b94a7'; mctx.font = '10px monospace';
+    mctx.fillStyle = '#5C5A55'; mctx.font = '10px ui-monospace, monospace';
     mctx.fillText(String(r + 1), ox - 12, oy + r * cs + cs * 0.65);
     mctx.fillText(String(r + 1), ox + r * cs + cs * 0.35, oy + 9 * cs + 12);
     for (let c = 0; c < 9; c++) {
       const v = mat[r][c];
-      mctx.fillStyle = r === c ? `rgba(251,191,36,${0.12 + Math.min(0.88, v * 2)})` : `rgba(67,121,246,${0.08 + Math.min(0.92, v * 2)})`;
+      mctx.fillStyle = r === c ? `rgba(158,42,43,${0.10 + Math.min(0.88, v * 2.1)})` : `rgba(20,20,19,${0.05 + Math.min(0.88, v * 2.1)})`;
       mctx.fillRect(ox + c * cs, oy + r * cs, cs - 1, cs - 1);
     }
   }
@@ -576,10 +995,10 @@ function scoreSequence(nums, userMode) {
     m2 = `熵 ${diag.last_entropy.toFixed(2)}`;
   }
   const conf = isReal ? probReal * 100 : (1 - probReal) * 100;
-  const badge = isReal ? `✅ 真實 ${conf.toFixed(1)}%`
-    : tamp.tampered ? `⚠️ 竄改 ${conf.toFixed(1)}%`
-    : `🚨 造假 ${conf.toFixed(1)}%`;
-  const color = isReal ? 'var(--green)' : tamp.tampered ? 'var(--amber)' : 'var(--red)';
+  const badge = isReal ? `真實 ${conf.toFixed(1)}%`
+    : tamp.tampered ? `竄改 ${conf.toFixed(1)}%`
+    : `造假 ${conf.toFixed(1)}%`;
+  const color = isReal ? 'var(--ink)' : 'var(--accent)';
   return { feat, diag, ps, tamp, domainPred, mode, isReal, probReal, m1, m2, badge, color };
 }
 
@@ -599,11 +1018,11 @@ function runAnalysis(nums, sourceLabel = '') {
   document.getElementById('probMlp').textContent = s.m1;
   document.getElementById('probSvm').textContent = s.m2;
   if (s.isReal) {
-    tag.textContent = `✅ 真實自然數據（真實信心 ${(s.probReal * 100).toFixed(1)}%）`;
+    tag.textContent = `真實自然數據（真實信心 ${(s.probReal * 100).toFixed(1)}%）`;
   } else if (s.tamp.tampered) {
-    tag.textContent = `⚠️ 偵測到局部人工竄改（疑似造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
+    tag.textContent = `偵測到局部人工竄改（疑似造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
   } else {
-    tag.textContent = `🚨 疑似人工隨意填寫／造假（造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
+    tag.textContent = `疑似人工隨機填寫／造假（造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
   }
   tag.style.color = s.color;
   document.getElementById('valMad').textContent = s.diag.mad.toFixed(3);
@@ -625,16 +1044,14 @@ function switchTab(tab) {
   const isNum = tab === 'numbers';
   document.getElementById('paneNumbers').style.display = isNum ? 'block' : 'none';
   document.getElementById('paneCsv').style.display = isNum ? 'none' : 'block';
-  document.getElementById('inputTitle').textContent = isNum ? '🔢 輸入待檢驗數字序列（建議 ≥ 20 筆）' : '📂 CSV / TSV 檔案欄位直接鑑識';
+  document.getElementById('inputTitle').textContent = isNum ? '輸入待檢驗數字序列（建議 ≥ 20 筆）' : 'CSV / TSV 檔案欄位直接鑑識';
   const bNum = document.getElementById('tabNumbers');
   const bCsv = document.getElementById('tabCsv');
+  bNum.className = isNum ? 'active' : '';
+  bCsv.className = isNum ? '' : 'active';
   if (isNum) {
-    bNum.className = 'primary'; bNum.style.background = ''; bNum.style.color = ''; bNum.style.borderColor = '';
-    bCsv.className = ''; bCsv.style.background = 'transparent'; bCsv.style.color = 'var(--muted)'; bCsv.style.borderColor = 'transparent';
     if (document.getElementById('numInput').value.trim()) analyze();
   } else {
-    bCsv.className = 'primary'; bCsv.style.background = ''; bCsv.style.color = ''; bCsv.style.borderColor = '';
-    bNum.className = ''; bNum.style.background = 'transparent'; bNum.style.color = 'var(--muted)'; bNum.style.borderColor = 'transparent';
     const sel = document.getElementById('csvColSelect');
     if (csvColumns.length) applyCsvColumn(Number(sel.value || 0));
   }
@@ -659,10 +1076,10 @@ function loadDemo(key) {
 
 const m = MODEL_DATA.metrics;
 document.getElementById('offlineMetrics').innerHTML = `
-  <div class="stat"><div class="stat-k">純 Benford 基準</div><div class="stat-v">${(m.baseline.test_acc*100).toFixed(1)}%</div></div>
-  <div class="stat"><div class="stat-k">MLP 測試準確率</div><div class="stat-v" style="color:var(--blue);">${(m.mlp.test_acc*100).toFixed(1)}%</div></div>
-  <div class="stat"><div class="stat-k">RBF-SVM 準確率</div><div class="stat-v" style="color:var(--green);">${(m.svm.test_acc*100).toFixed(1)}%</div></div>
-  <div class="stat"><div class="stat-k">RBF-SVM AUC</div><div class="stat-v" style="color:var(--amber);">${m.svm.test_auc.toFixed(3)}</div></div>
+  <div><div class="stat-k">純 Benford 基準</div><div class="stat-v">${(m.baseline.test_acc*100).toFixed(1)}%</div></div>
+  <div><div class="stat-k">MLP 測試準確率</div><div class="stat-v">${(m.mlp.test_acc*100).toFixed(1)}%</div></div>
+  <div><div class="stat-k">RBF-SVM 準確率</div><div class="stat-v" style="color:var(--accent);">${(m.svm.test_acc*100).toFixed(1)}%</div></div>
+  <div><div class="stat-k">RBF-SVM AUC</div><div class="stat-v">${m.svm.test_auc.toFixed(3)}</div></div>
 `;
 
 document.getElementById('btnAnalyze').addEventListener('click', analyze);
@@ -758,15 +1175,14 @@ function renderCsvScanSummary(activeIdx = 0) {
   let nReal = 0, nFlag = 0, nShort = 0;
   const rowsHtml = csvColumns.map((c, i) => {
     const isAct = i === activeIdx;
-    const border = isAct ? 'var(--blue)' : 'var(--border)';
-    const bg = isAct ? 'rgba(59,130,246,0.14)' : '#0a0e16';
+    const cls = isAct ? 'scan-row active' : 'scan-row';
     if (c.vals.length < 5) {
       nShort++;
-      return `<div data-col-idx="${i}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid ${border};background:${bg};border-radius:7px;font-size:11.5px;cursor:pointer;"><span><strong>${c.name}</strong> <span style="color:var(--muted);">(${c.vals.length} 筆)</span></span><span style="color:var(--muted);">樣本不足</span></div>`;
+      return `<div data-col-idx="${i}" class="${cls}"><span><strong>${c.name}</strong> <span style="color:var(--muted);">(${c.vals.length} 筆)</span></span><span style="color:var(--muted);">樣本不足</span></div>`;
     }
     const sc = scoreSequence(c.vals, userMode);
     if (sc.isReal) nReal++; else nFlag++;
-    return `<div data-col-idx="${i}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid ${border};background:${bg};border-radius:7px;font-size:11.5px;cursor:pointer;"><span><strong>${c.name}</strong> <span style="color:var(--muted);">(${c.vals.length} 筆)</span></span><span style="color:${sc.color};font-weight:700;">${sc.badge}</span></div>`;
+    return `<div data-col-idx="${i}" class="${cls}"><span><strong>${c.name}</strong> <span style="color:var(--muted);">(${c.vals.length} 筆)</span></span><span style="color:${sc.color};font-weight:700;">${sc.badge}</span></div>`;
   });
   scanWrap.style.display = 'block';
   const shortNote = nShort ? `、${nShort} 欄不足 5 筆` : '';
