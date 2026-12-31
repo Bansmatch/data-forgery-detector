@@ -328,6 +328,15 @@
       line-height: 1.15;
       color: var(--ink);
     }
+    .verdict-tag.is-alert {
+      font-family: var(--font-sans);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .diag-box li.is-alert {
+      font-weight: 700;
+      color: var(--accent);
+    }
     .metrics-inline {
       display: flex;
       gap: var(--space-6);
@@ -1018,17 +1027,21 @@ function runAnalysis(nums, sourceLabel = '') {
   document.getElementById('probMlp').textContent = s.m1;
   document.getElementById('probSvm').textContent = s.m2;
   if (s.isReal) {
+    tag.className = 'verdict-tag';
     tag.textContent = `真實自然數據（真實信心 ${(s.probReal * 100).toFixed(1)}%）`;
   } else if (s.tamp.tampered) {
+    tag.className = 'verdict-tag is-alert';
     tag.textContent = `偵測到局部人工竄改（疑似造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
   } else {
+    tag.className = 'verdict-tag is-alert';
     tag.textContent = `疑似人工隨機填寫／造假（造假信心 ${((1 - s.probReal) * 100).toFixed(1)}%）`;
   }
   tag.style.color = s.color;
   document.getElementById('valMad').textContent = s.diag.mad.toFixed(3);
   drawBenford(s.diag.p_lead, s.diag.benford);
   drawMarkov(s.diag.trans_matrix);
-  document.getElementById('flagList').innerHTML = diagnoseFlags(s.diag, s.isReal, s.mode, s.ps, s.tamp).map(f => `<li>${f}</li>`).join('');
+  document.getElementById('flagList').innerHTML = diagnoseFlags(s.diag, s.isReal, s.mode, s.ps, s.tamp)
+    .map(f => `<li${/竄改|突變|造假|脫節|過低|偏高|異常/.test(f) ? ' class="is-alert"' : ''}>${f}</li>`).join('');
 }
 
 function analyze() {
