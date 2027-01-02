@@ -271,22 +271,24 @@
       flex-direction: column;
       max-height: 240px;
       overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0 var(--space-1);
     }
     .scan-row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-1);
+      padding: var(--space-2) var(--space-2);
       border-bottom: 1px solid var(--rule);
       font-size: 13px;
       cursor: pointer;
-      transform-origin: left center;
+      transform-origin: center center;
       transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
     }
     .scan-row:hover {
       background: var(--surface);
-      transform: scale(1.02);
+      transform: scale(1.015);
     }
     .scan-row.active {
       background: var(--surface);
@@ -1169,18 +1171,22 @@ function parseCSVText(text) {
 }
 function isSequentialIndexCol(name, vals) {
   if (vals.length < 5) return false;
-  if (!vals.every(v => Math.abs(v - Math.round(v)) < 1e-6)) return false;
-  let step1 = 0, inc = 0;
-  for (let i = 1; i < vals.length; i++) {
-    const d = Math.round(vals[i]) - Math.round(vals[i - 1]);
-    if (d === 1) step1++;
-    if (d > 0) inc++;
-  }
   const nPairs = vals.length - 1;
-  // 幾乎每筆都 +1（如 1,2,3,4... 或 101,102,103...）
-  if (step1 / nPairs >= 0.95) return true;
-  // 欄名明顯是序號／編號且嚴格遞增的唯一整數
-  const isIdName = /^(id|idx|index|no\.?|row|row_id|seq|sn|num|編號|序號|項次|流水號|索引)$/i.test(String(name).trim());
+  // 1) 固定正步長等差數列（含整數 +1 如 1,2,3...，及小數時間軸 +0.5 如 1,1.5,2,2.5...，容許少量斷點跳號）
+  const stepFreq = {};
+  let inc = 0;
+  for (let i = 1; i < vals.length; i++) {
+    const d = vals[i] - vals[i - 1];
+    if (d > 1e-9) {
+      inc++;
+      const k = d.toFixed(6);
+      stepFreq[k] = (stepFreq[k] || 0) + 1;
+    }
+  }
+  const maxStepCnt = Object.values(stepFreq).reduce((a, b) => Math.max(a, b), 0);
+  if (inc / nPairs >= 0.95 && maxStepCnt / nPairs >= 0.90) return true;
+  // 2) 欄名明顯是序號／編號／時間軸且嚴格遞增
+  const isIdName = /^(id|idx|index|no\.?|row|row_id|seq|sn|num|time|時間|編號|序號|項次|流水號|索引)$/i.test(String(name).trim());
   if (isIdName && inc === nPairs) return true;
   return false;
 }
